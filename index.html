@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Spin City — Neon Street Merge</title>
+<style>
+  :root {
+    --bg: #070812;
+    --panel: #101326;
+    --panel-border: #252b52;
+    --neon-blue: #00e5ff;
+    --neon-purple: #b829ff;
+    --neon-yellow: #eaff00;
+    --neon-green: #00ff88;
+    --neon-pink: #ff2a85;
+    --text: #f3f6ff;
+    --muted: #8e98c7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  body {
+    margin: 0; background: radial-gradient(circle at top, #131836 0%, var(--bg) 70%);
+    color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex; flex-direction: column; height: 100dvh; overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 10px; background: rgba(16,19,38,0.95);
+    border-bottom: 1px solid var(--panel-border); gap: 6px; z-index: 10;
+  }
+  .brand { font-weight: 900; font-size: 15px; letter-spacing: 1px; color: var(--neon-yellow); text-shadow: 0 0 10px rgba(234,255,0,0.4); }
+  .stats { display: flex; gap: 6px; align-items: center; }
+  .pill {
+    background: #171c38; border: 1px solid var(--panel-border); border-radius: 999px;
+    padding: 4px 9px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px;
+  }
+  .pill.energy { border-color: var(--neon-blue); color: var(--neon-blue); }
+  .pill.cash { border-color: var(--neon-green); color: var(--neon-green); }
+  .pill.xp { border-color: var(--neon-purple); color: #df9eff; }
+  .icon-btn {
+    background: #1b2142; border: 1px solid var(--panel-border); color: var(--text);
+    border-radius: 8px; padding: 5px 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .icon-btn.ad { border-color: var(--neon-yellow); color: var(--neon-yellow); }
+
+  main { flex: 1; overflow-y: auto; display: flex; flex-direction: column; padding: 8px; gap: 8px; }
+  .view { display: none; flex-direction: column; gap: 8px; height: 100%; }
+  .view.active { display: flex; }
+
+  .orders-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .order-card {
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 12px;
+    padding: 6px; display: flex; flex-direction: column; justify-content: space-between;
+    position: relative; transition: 0.2s;
+  }
+  .order-card.rival { border-color: var(--neon-pink); box-shadow: 0 0 12px rgba(255,42,133,0.25); }
+  .order-card.ready { border-color: var(--neon-green); box-shadow: 0 0 12px rgba(0,255,136,0.3); }
+  .order-top { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%; object-fit: cover; object-position: top;
+    border: 2px solid var(--neon-blue); background: #1c2247; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 13px; overflow: hidden;
+  }
+  .char-name { font-size: 11px; font-weight: 800; line-height: 1.1; }
+  .rival-timer { font-size: 10px; color: var(--neon-pink); font-weight: 800; }
+  .req-list { display: flex; gap: 4px; justify-content: center; margin: 4px 0; }
+  .req-item {
+    background: #181e3d; border: 1px solid #2d3669; border-radius: 8px; padding: 3px 5px;
+    font-size: 10px; text-align: center; flex: 1;
+  }
+  .req-item.has { border-color: var(--neon-green); background: rgba(0,255,136,0.12); }
+  .deliver-btn {
+    width: 100%; border: none; border-radius: 7px; padding: 5px; font-size: 11px; font-weight: 800;
+    background: #232a52; color: var(--muted); cursor: pointer;
+  }
+  .deliver-btn.ready {
+    background: linear-gradient(90deg, var(--neon-green), var(--neon-blue));
+    color: #050814; animation: pulse 1.2s infinite;
+  }
+
+  .board-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(9, 1fr);
+    gap: 4px; width: 100%; max-width: 430px; aspect-ratio: 7 / 9; max-height: 100%;
+    background: rgba(16,19,38,0.85); padding: 6px; border-radius: 14px;
+    border: 1px solid var(--panel-border); box-shadow: inset 0 0 25px rgba(0,229,255,0.08);
+  }
+  .cell {
+    background: #141933; border: 1px solid #212850; border-radius: 8px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: relative; cursor: pointer; transition: transform 0.1s, border-color 0.15s;
+    overflow: hidden; touch-action: none;
+  }
+  .cell.selected { border: 2px solid var(--neon-yellow); box-shadow: 0 0 10px rgba(234,255,0,0.5); transform: scale(1.04); }
+  .cell.match-hint { border-color: var(--neon-green); background: rgba(0,255,136,0.12); }
+  .cell.generator { border: 1.5px solid var(--neon-blue); background: radial-gradient(circle, #1d295c 0%, #111630 100%); }
+  .cell.bubble { border: 1.5px dashed var(--neon-pink); background: rgba(255,42,133,0.12); }
+  .item-visual { font-size: 20px; line-height: 1; pointer-events: none; }
+  .sprite-crop {
+    width: 82%; height: 82%; background-size: 500% 100%; background-repeat: no-repeat;
+    pointer-events: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.8));
+  }
+  .tier-badge {
+    position: absolute; bottom: 1px; right: 3px; font-size: 9px; font-weight: 900;
+    color: var(--neon-yellow); text-shadow: 0 1px 2px #000; pointer-events: none;
+  }
+  .gen-tag {
+    position: absolute; top: 1px; left: 2px; font-size: 8px; font-weight: 900;
+    color: var(--neon-blue); pointer-events: none;
+  }
+
+  .info-strip {
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 10px;
+    padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; gap: 6px;
+  }
+
+  .section-title { font-size: 16px; font-weight: 900; color: var(--neon-blue); margin: 4px 0; }
+  .card-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding-bottom: 12px; }
+  .loc-card {
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: 12px;
+    padding: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .loc-card.done { border-color: var(--neon-green); }
+  .loc-info h4 { margin: 0 0 4px; font-size: 14px; color: var(--neon-yellow); }
+  .loc-info p { margin: 0; font-size: 12px; color: var(--muted); }
+  .upgrade-btn {
+    background: linear-gradient(90deg, var(--neon-purple), var(--neon-blue));
+    border: none; color: #fff; font-weight: 800; padding: 8px 12px; border-radius: 9px;
+    cursor: pointer; white-space: nowrap; font-size: 12px;
+  }
+  .upgrade-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .vault-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; overflow-y: auto; }
+  .pod-card {
+    background: linear-gradient(180deg, rgba(0,229,255,0.14), rgba(16,19,38,0.95));
+    border: 1px solid var(--neon-blue); border-radius: 12px; padding: 12px; text-align: center;
+    box-shadow: inset 0 0 18px rgba(0,229,255,0.2);
+  }
+  .pod-car { font-size: 32px; margin-bottom: 4px; }
+
+  nav {
+    display: grid; grid-template-columns: repeat(3, 1fr); background: #0c0f20;
+    border-top: 1px solid var(--panel-border); padding: 6px; gap: 6px;
+  }
+  .nav-btn {
+    background: transparent; border: 1px solid transparent; color: var(--muted);
+    padding: 8px 4px; border-radius: 10px; font-weight: 800; font-size: 12px; cursor: pointer;
+  }
+  .nav-btn.active { background: #181e3d; border-color: var(--neon-blue); color: var(--neon-blue); }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(4,6,15,0.86); display: none;
+    align-items: center; justify-content: center; padding: 16px; z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #121730; border: 1.5px solid var(--neon-blue); border-radius: 16px;
+    padding: 18px; max-width: 380px; width: 100%; box-shadow: 0 0 30px rgba(0,229,255,0.25);
+  }
+  .modal h3 { margin: 0 0 8px; color: var(--neon-yellow); font-size: 17px; }
+  .modal p { margin: 0 0 14px; font-size: 13px; line-height: 1.45; color: #dbe2ff; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .primary-btn {
+    background: linear-gradient(90deg, var(--neon-yellow), var(--neon-green));
+    color: #060914; border: none; padding: 9px 16px; border-radius: 9px; font-weight: 900; cursor: pointer;
+  }
+
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">SPIN CITY</div>
+  <div class="stats">
+    <div class="pill energy">⚡ <span id="energyVal">100</span>/100</div>
+    <div class="pill cash">💵 $<span id="cashVal">250</span></div>
+    <div class="pill xp">⭐ <span id="xpVal">0</span></div>
+  </div>
+  <div style="display:flex;gap:4px;">
+    <button class="icon-btn ad" onclick="triggerAd('energy')">+25⚡</button>
+    <button class="icon-btn" id="soundBtn" onclick="toggleAudio()">🔊</button>
+  </div>
+</header>
+
+<main>
+  <section id="view-board" class="view active">
+    <div class="orders-bar" id="ordersBar"></div>
+    <div class="board-wrap">
+      <div class="grid" id="mergeGrid"></div>
+    </div>
+    <div class="info-strip">
+      <span id="selectionLabel">Tap a glowing Generator (⚡1) or match 2 items!</span>
+      <button class="icon-btn" onclick="resetGame()" style="font-size:10px;padding:3px 6px;">Reset</button>
+    </div>
+  </section>
+
+  <section id="view-map" class="view">
+    <div class="section-title">🌃 Spin City — 5-Chapter Story Arc</div>
+    <div class="card-list" id="mapList"></div>
+  </section>
+
+  <section id="view-vault" class="view">
+    <div class="section-title">🏎️ Geoff's Underground Water-Pod Vault</div>
+
+
+    Complete Torque's timed Pink-Slip Showdowns and story chapters to unlock custom rides in glass water pods.
+⚡ Merge Board
+🏙️ Spin City Map
+🏎️ Car Vault
+Chapter Unlocked
+Continue
+
+
+const CHARACTERS = {
+geoff:  { name: "Geoff",  img: "geoff.png",  color: "#eaff00" },
+chrome: { name: "Chrome", img: "chrome.png", color: "#00ff88" },
+miko:   { name: "Miko",   img: "miko.png",   color: "#ff2a85" },
+kat:    { name: "Kat",    img: "kat.png",    color: "#ff3b3b" },
+torque: { name: "Torque", img: "torque.png", color: "#ffd000" },
+warp:   { name: "Warp",   img: "warp.png",   color: "#ff7b00" },
+smoke:  { name: "Smoke",  img: "smoke.png",  color: "#c0d6ff" },
+pops:   { name: "Pops",   img: "pops.png",   color: "#00e5ff" },
+dennis: { name: "Dennis", img: "dennis.png", color: "#4da6ff" },
+jefe:   { name: "Jefe",   img: "jefe.png",   color: "#00ffd5" }
+};
+const CHAINS = {
+garage: {
+name: "Wet Paint", sheet: "sheet1.png",
+tiers: [
+{ name: "Chrome Wrench", emoji: "🔧" },
+{ name: "Neon Paint Gun", emoji: "🔫" },
+{ name: "Electric Alloy Rim", emoji: "🛞" },
+{ name: "Twin-Turbo V8", emoji: "⚙️" },
+{ name: "Exotic Red Coupe", emoji: "🏎️" }
+]
+},
+wash: {
+name: "Car Wash", sheet: "sheet2.png",
+tiers: [
+{ name: "Blue Soap Pod", emoji: "🫧" },
+{ name: "Microfiber Mitt Kit", emoji: "🧽" },
+{ name: "Rotary Buffer", emoji: "💿" },
+{ name: "Liquid Ceramic", emoji: "🧪" },
+{ name: "Wash-Pod Coupe", emoji: "🚘" }
+]
+},
+streetwear: {
+name: "Highlight", sheet: "sheet3.png",
+tiers: [
+{ name: "Design Sketchpad", emoji: "📓" },
+{ name: "Highlighter Fabric", emoji: "📜" },
+{ name: "White & Neon Hoodie", emoji: "🧥" },
+{ name: "VIP Tracksuit", emoji: "👟" },
+{ name: "VIP Drop Box", emoji: "📦" }
+]
+},
+dealership: {
+name: "Speedway", sheet: "sheet4.png",
+tiers: [
+{ name: "Exotic Key Fob", emoji: "🔑" },
+{ name: "Neon Cash Stack", emoji: "💵" },
+{ name: "VIP Dealership Deed", emoji: "📁" },
+{ name: "Iridescent Helmet", emoji: "🪖" },
+{ name: "Loop Trophy", emoji: "🏆" }
+]
+}
+};
+const CHAPTERS = [
+{
+id: 1, title: "Ch. 1: The Crown Check", loc: "Spinning Car Wash", cost: 200,
+cast: ["geoff", "chrome", "pops"], rewardCar: { name: "Water Pod 87 Altima (Color-Shift)", emoji: "🚙" },
+story: "After a tough loss on the speedway, Geoff and Chrome prep rides at the Spinning Car Wash. Pops pulls Geoff aside for a 'Crown Check': 'You gonna wear the crown, or is the crown gonna wear you?'"
+},
+{
+id: 2, title: "Ch. 2: The Garage & The Kiss", loc: "Geoff's Underground Vault", cost: 450,
+cast: ["geoff", "kat"], rewardCar: { name: "1967 280 SL Roadster", emoji: "🏎️" },
+story: "Kat from The Stock Yard tours Geoff's 100-car glass pod vault, watches Water Pod 87 shift a coupe's paint on command, and sparks fly as she teams up to curate his collection."
+},
+{
+id: 3, title: "Ch. 3: Spin City Exotics", loc: "Wet Paint & Vail Drive Lot", cost: 800,
+cast: ["geoff", "chrome", "warp"], rewardCar: { name: "Vail Drive Showroom Special", emoji: "🚘" },
+story: "Geoff apologizes to Chrome, buys a rundown lot on Vail Drive, renovates it with the whole crew, and promotes Warp (Marco) into a sharp suit as General Manager of Spin City Exotics!"
+},
+{
+id: 4, title: "Ch. 4: Triple-Loop Championship", loc: "Spin City Speedway", cost: 1300,
+cast: ["smoke", "geoff", "torque"], rewardCar: { name: "Championship Triple-Loop GT", emoji: "🏁" },
+story: "Smoke sets the arena on fire with his 'Smoke Bomb' mid-air bike swap formation before Geoff, Chrome, and Torque battle through the triple loops—with Geoff surging past at the finish line!"
+},
+{
+id: 5, title: "Ch. 5: Legacy & Season 2 Tease", loc: "Spin City Beach BBQ", cost: 2000,
+cast: ["dennis", "geoff", "jefe"], rewardCar: { name: "Jefe's Turquoise Dirt Bike", emoji: "🏍️" },
+story: "At the Beach BBQ, Dennis Sherman hands Geoff a new racing helmet—he tore up the arena buyout! POST-CREDITS: Torque & Warp's 19-year-old cousin JEFE rolls into town ready to tear up the dirt tracks in Season 2!"
+}
+];
+const ROWS = 9, COLS = 7, TOTAL = ROWS * COLS;
+let state = {
+energy: 100, cash: 250, xp: 0,
+board: Array(TOTAL).fill(null),
+orders: [],
+unlockedChapters: [],
+vault: [{ name: "Burgundy Classic Exotic", emoji: "🚗" }],
+lastTick: Date.now()
+};
+let selectedIdx = null;
+let dragFromIdx = null;
+let loadedSheets = {};
+Object.values(CHAINS).forEach(c => {
+const img = new Image();
+img.onload = () => { loadedSheets[c.sheet] = true; renderBoard(); };
+img.src = c.sheet;
+});
+function initBoard() {
+const saved = localStorage.getItem("spinCitySave_v1");
+if (saved) {
+try { state = { ...state, ...JSON.parse(saved) }; } catch(e) {}
+} else {
+state.board[29] = { type: "gen", chain: "garage" };
+state.board[30] = { type: "gen", chain: "wash" };
+state.board[31] = { type: "gen", chain: "streetwear" };
+state.board[32] = { type: "gen", chain: "dealership" };
+state.board[22] = { type: "item", chain: "garage", tier: 0 };
+state.board[23] = { type: "item", chain: "garage", tier: 0 };
+state.board[36] = { type: "item", chain: "wash", tier: 0 };
+state.board[37] = { type: "item", chain: "wash", tier: 0 };
+}
+while (state.orders.length < 3) state.orders.push(generateOrder(state.orders.length === 2));
+saveState();
+}
+function saveState() {
+localStorage.setItem("spinCitySave_v1", JSON.stringify(state));
+}
+function generateOrder(allowRival = false) {
+const keys = Object.keys(CHAINS);
+const charKeys = ["geoff", "chrome", "miko", "kat", "warp", "smoke", "pops"];
+const isRival = allowRival && Math.random() < 0.45;
+const char = isRival ? "torque" : charKeys[Math.floor(Math.random() * charKeys.length)];
+const c1 = keys[Math.floor(Math.random() * keys.length)];
+const t1 = Math.floor(Math.random() * 3) + 1;
+const reqs = [{ chain: c1, tier: t1 }];
+if (Math.random() < 0.4) {
+const c2 = keys[Math.floor(Math.random() * keys.length)];
+reqs.push({ chain: c2, tier: Math.floor(Math.random() * 2) + 1 });
+}
+const cashReward = reqs.reduce((sum, r) => sum + (r.tier + 1) * 55, 0) + (isRival ? 120 : 0);
+return {
+id: Math.random().toString(36).slice(2),
+char, isRival,
+expiresAt: isRival ? Date.now() + 5 * 60 * 1000 : null,
+reqs, cash: cashReward, xp: reqs.length * 15
+};
+}
+let audioCtx = null, soundOn = true, bgInterval = null;
+function ensureAudio() {
+if (!soundOn) return;
+if (!audioCtx) {
+audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+startAmbientBeat();
+}
+if (audioCtx.state === "suspended") audioCtx.resume();
+}
+function toggleAudio() {
+soundOn = !soundOn;
+document.getElementById("soundBtn").textContent = soundOn ? "🔊" : "🔇";
+if (soundOn) ensureAudio();
+}
+function playTone(freq, type = "sine", dur = 0.12, vol = 0.12) {
+if (!soundOn) return;
+ensureAudio();
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+osc.connect(gain); gain.connect(audioCtx.destination);
+osc.start(); osc.stop(audioCtx.currentTime + dur);
+}
+function playMergeSfx(tier) {
+const base = 260 + tier * 95;
+playTone(base, "triangle", 0.14, 0.16);
+setTimeout(() => playTone(base * 1.25, "sine", 0.18, 0.14), 55);
+}
+function startAmbientBeat() {
+if (bgInterval) return;
+const notes = [110, 130.8, 146.8, 164.8];
+let step = 0;
+bgInterval = setInterval(() => {
+if (!soundOn || !audioCtx || audioCtx.state !== "running") return;
+playTone(notes[step % notes.length], "sine", 0.35, 0.03);
+step++;
+}, 900);
+}
+function renderAll() {
+document.getElementById("energyVal").textContent = state.energy;
+document.getElementById("cashVal").textContent = state.cash;
+document.getElementById("xpVal").textContent = state.xp;
+renderOrders();
+renderBoard();
+renderMap();
+renderVault();
+}
+function countBoardItem(chain, tier) {
+return state.board.filter(c => c && c.type === "item" && !c.locked && c.chain === chain && c.tier === tier).length;
+}
+function renderOrders() {
+const bar = document.getElementById("ordersBar");
+bar.innerHTML = "";
+state.orders.forEach((ord, oIdx) => {
+const ch = CHARACTERS[ord.char] || CHARACTERS.geoff;
+let allMet = true;
+const reqHtml = ord.reqs.map(r => {
+const has = countBoardItem(r.chain, r.tier) > 0;
+if (!has) allMet = false;
+const tInfo = CHAINS[r.chain].tiers[r.tier];
+return <div class="req-item ${has ? 'has' : ''}">${tInfo.emoji} Lv${r.tier+1}</div>;
+}).join("");
+let timerHtml = "";
+if (ord.isRival && ord.expiresAt) {
+const rem = Math.max(0, Math.floor((ord.expiresAt - Date.now()) / 1000));
+const m = Math.floor(rem / 60), s = String(rem % 60).padStart(2, "0");
+timerHtml = <div class="rival-timer">🏁 ${m}:${s}</div>;
+}
+const card = document.createElement("div");
+card.className = order-card ${ord.isRival ? 'rival' : ''} ${allMet ? 'ready' : ''};
+card.innerHTML = <div class="order-top"> <div class="avatar" style="border-color:${ch.color}"> <img src="${ch.img}" onerror="this.style.display='none';this.parentElement.textContent='${ch.name[0]}'" style="width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:top;"> </div> <div> <div class="char-name">${ch.name}</div> ${timerHtml ||+$${ord.cash}} </div> </div> <div class="req-list">${reqHtml}</div> <button class="deliver-btn ${allMet ? 'ready' : ''}" onclick="deliverOrder(${oIdx})"> ${allMet ? (ord.isRival ? 'WIN PINK SLIP!' : 'DELIVER') : $${ord.cash}} </button> ;
+bar.appendChild(card);
+});
+}
+function renderBoard() {
+const grid = document.getElementById("mergeGrid");
+grid.innerHTML = "";
+const selCell = selectedIdx !== null ? state.board[selectedIdx] : null;
+state.board.forEach((cell, idx) => {
+const el = document.createElement("div");
+el.className = "cell";
+if (idx === selectedIdx) el.classList.add("selected");
+if (cell) {
+const chainData = CHAINS[cell.chain];
+if (cell.type === "gen") {
+el.classList.add("generator");
+el.innerHTML = <span class="gen-tag">⚡GEN</span><div class="item-visual">${chainData.tiers[0].emoji}</div><span class="tier-badge">${chainData.name}</span>;
+} else if (cell.type === "item") {
+if (cell.locked) el.classList.add("bubble");
+if (selCell && selCell.type === "item" && !selCell.locked && !cell.locked && idx !== selectedIdx && selCell.chain === cell.chain && selCell.tier === cell.tier) {
+el.classList.add("match-hint");
+}
+const tData = chainData.tiers[cell.tier];
+if (loadedSheets[chainData.sheet]) {
+const pos = cell.tier * 25;
+el.innerHTML = <div class="sprite-crop" style="background-image:url('${chainData.sheet}');background-position:${pos}% 50%;"></div><span class="tier-badge">${cell.locked ? '🔒' : 'Lv'+(cell.tier+1)}</span>;
+} else {
+el.innerHTML = <div class="item-visual">${tData.emoji}</div><span class="tier-badge">${cell.locked ? '🔒' : 'Lv'+(cell.tier+1)}</span>;
+}
+}
+}
+el.onclick = () => handleCellTap(idx);
+el.draggable = !!(cell && cell.type === "item" && !cell.locked);
+el.ondragstart = () => { dragFromIdx = idx; selectedIdx = idx; };
+el.ondragover = (e) => e.preventDefault();
+el.ondrop = (e) => {
+e.preventDefault();
+if (dragFromIdx !== null && dragFromIdx !== idx) {
+attemptMoveOrMerge(dragFromIdx, idx);
+dragFromIdx = null;
+}
+};
+el.ontouchstart = () => { if (cell && cell.type === "item" && !cell.locked) dragFromIdx = idx; };
+el.ontouchend = (e) => {
+if (dragFromIdx === null) return;
+const t = e.changedTouches[0];
+const target = document.elementFromPoint(t.clientX, t.clientY)?.closest(".cell");
+if (target) {
+const toIdx = Array.from(grid.children).indexOf(target);
+if (toIdx >= 0 && toIdx !== dragFromIdx) {
+attemptMoveOrMerge(dragFromIdx, toIdx);
+selectedIdx = null;
+}
+}
+dragFromIdx = null;
+};
+grid.appendChild(el);
+});
+}
+function handleCellTap(idx) {
+ensureAudio();
+const cell = state.board[idx];
+const label = document.getElementById("selectionLabel");
+if (cell && cell.locked) {
+triggerAd("bubble", idx);
+return;
+}
+if (cell && cell.type === "gen") {
+selectedIdx = idx;
+spawnFromGenerator(cell.chain);
+return;
+}
+if (selectedIdx === null) {
+if (cell) {
+selectedIdx = idx;
+const tName = CHAINS[cell.chain].tiers[cell.tier].name;
+label.textContent = Selected: ${tName} (Lv${cell.tier+1}) — Tap match to merge or empty tile to move;
+playTone(320, "sine", 0.06, 0.08);
+}
+renderBoard();
+return;
+}
+if (selectedIdx === idx) {
+selectedIdx = null;
+label.textContent = "Tap a glowing Generator (⚡1) or match 2 items!";
+renderBoard();
+return;
+}
+attemptMoveOrMerge(selectedIdx, idx);
+}
+function attemptMoveOrMerge(fromIdx, toIdx) {
+const from = state.board[fromIdx];
+const to = state.board[toIdx];
+const label = document.getElementById("selectionLabel");
+if (!from || from.type !== "item" || from.locked) {
+selectedIdx = to ? toIdx : null;
+renderBoard();
+return;
+}
+if (!to) {
+state.board[toIdx] = from;
+state.board[fromIdx] = null;
+selectedIdx = null;
+playTone(220, "sine", 0.06, 0.07);
+saveState(); renderBoard();
+return;
+}
+if (to.type === "item" && !to.locked && to.chain === from.chain && to.tier === from.tier) {
+const maxTier = CHAINS[from.chain].tiers.length - 1;
+if (from.tier < maxTier) {
+const nextTier = from.tier + 1;
+state.board[toIdx] = { type: "item", chain: from.chain, tier: nextTier };
+state.board[fromIdx] = null;
+state.xp += (nextTier + 1) * 5;
+selectedIdx = null;
+playMergeSfx(nextTier);
+label.textContent = Merged into ${CHAINS[from.chain].tiers[nextTier].name} (Lv${nextTier+1})!;
+if (Math.random() < 0.15) {
+const empty = state.board.map((v, i) => v === null ? i : -1).filter(i => i >= 0);
+if (empty.length) {
+const spot = empty[Math.floor(Math.random() * empty.length)];
+state.board[spot] = { type: "item", chain: from.chain, tier: nextTier, locked: true };
+}
+}
+saveState(); renderAll();
+return;
+}
+}
+selectedIdx = toIdx;
+if (to.type === "item") {
+label.textContent = Selected: ${CHAINS[to.chain].tiers[to.tier].name} (Lv${to.tier+1});
+}
+renderBoard();
+}
+function spawnFromGenerator(chainKey) {
+const label = document.getElementById("selectionLabel");
+if (state.energy < 1) {
+label.textContent = "Out of Energy! Tap +25⚡ at the top to watch a quick ad.";
+playTone(150, "sawtooth", 0.15, 0.1);
+return;
+}
+const emptyCells = state.board.map((v, i) => v === null ? i : -1).filter(i => i >= 0);
+if (!emptyCells.length) {
+label.textContent = "Board is full! Merge items or deliver an order first.";
+return;
+}
+state.energy -= 1;
+const target = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+state.board[target] = { type: "item", chain: chainKey, tier: 0 };
+playTone(440, "triangle", 0.08, 0.1);
+label.textContent = Spawned ${CHAINS[chainKey].tiers[0].name}!;
+saveState(); renderAll();
+}
+function deliverOrder(oIdx) {
+const ord = state.orders[oIdx];
+for (const r of ord.reqs) {
+if (countBoardItem(r.chain, r.tier) === 0) return;
+}
+for (const r of ord.reqs) {
+const idx = state.board.findIndex(c => c && c.type === "item" && !c.locked && c.chain === r.chain && c.tier === r.tier);
+if (idx >= 0) state.board[idx] = null;
+}
+state.cash += ord.cash;
+state.xp += ord.xp;
+playTone(580, "triangle", 0.15, 0.15);
+setTimeout(() => playTone(780, "sine", 0.2, 0.15), 80);
+if (ord.isRival) {
+const wonCar = { name: Torque's Pink-Slip Muscle #${state.vault.length + 1}, emoji: "🏎️" };
+state.vault.push(wonCar);
+openModal("🏁 PINK SLIP WON!", ["geoff", "torque"], You beat Torque's clock! ${wonCar.name} has been lowered into Geoff's Underground Water-Pod Vault.);
+}
+state.orders[oIdx] = generateOrder(true);
+saveState(); renderAll();
+}
+function renderMap() {
+const list = document.getElementById("mapList");
+list.innerHTML = "";
+CHAPTERS.forEach(ch => {
+const done = state.unlockedChapters.includes(ch.id);
+const card = document.createElement("div");
+card.className = loc-card ${done ? 'done' : ''};
+card.innerHTML = `
+
+${ch.title} ${done ? '✅' : ''}
+\({ch.loc} • Unlocks \){ch.rewardCar.name}
+<button class="upgrade-btn" ${done || state.cash < ch.cost ? 'disabled' : ''} onclick="unlockChapter(${ch.id})">
+${done ? 'Completed' : Build ($${ch.cost})}
+
+`;
+list.appendChild(card);
+});
+}
+function unlockChapter(id) {
+const ch = CHAPTERS.find(c => c.id === id);
+if (!ch || state.cash < ch.cost || state.unlockedChapters.includes(id)) return;
+state.cash -= ch.cost;
+state.unlockedChapters.push(id);
+state.vault.push(ch.rewardCar);
+playMergeSfx(4);
+openModal(ch.title, ch.cast, ch.story);
+saveState(); renderAll();
+}
+function renderVault() {
+const grid = document.getElementById("vaultGrid");
+grid.innerHTML = state.vault.map(v => <div class="pod-card"> <div class="pod-car">${v.emoji}</div> <div style="font-size:12px;font-weight:800;color:var(--neon-blue);">${v.name}</div> <div style="font-size:10px;color:var(--muted);margin-top:2px;">Water Pod Active • Color Shift Ready</div> </div>).join("");
+}
+function switchTab(tab, btn) {
+document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+document.getElementById(view-${tab}).classList.add("active");
+document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+btn.classList.add("active");
+}
+function openModal(title, castKeys, bodyText) {
+document.getElementById("modalTitle").textContent = title;
+document.getElementById("modalBody").textContent = bodyText;
+document.getElementById("modalCast").innerHTML = castKeys.map(k => {
+const c = CHARACTERS[k];
+return <div style="text-align:center;"> <div class="avatar" style="width:46px;height:46px;border-color:${c.color};margin:0 auto;"> <img src="${c.img}" onerror="this.style.display='none';this.parentElement.textContent='${c.name[0]}'" style="width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:top;"> </div> <div style="font-size:10px;font-weight:800;margin-top:2px;">${c.name}</div> </div>;
+}).join("");
+document.getElementById("modalActions").innerHTML = <button class="primary-btn" onclick="closeModal()">Continue</button>;
+document.getElementById("modalBackdrop").classList.add("open");
+}
+function closeModal() {
+document.getElementById("modalBackdrop").classList.remove("open");
+}
+function triggerAd(type, cellIdx = null) {
+let sec = 5;
+document.getElementById("modalTitle").textContent = "🎬 Sponsor Break (Simulated Ad)";
+document.getElementById("modalCast").innerHTML = "";
+document.getElementById("modalBody").textContent = type === "energy"
+? Watching short sponsor clip for +25 Energy... (${sec}s)
+: Unlocking Bonus Bubble Item... (${sec}s);
+document.getElementById("modalActions").innerHTML = "";
+document.getElementById("modalBackdrop").classList.add("open");
+const iv = setInterval(() => {
+sec--;
+if (sec > 0) {
+document.getElementById("modalBody").textContent = type === "energy"
+? Watching short sponsor clip for +25 Energy... (${sec}s)
+: Unlocking Bonus Bubble Item... (${sec}s);
+} else {
+clearInterval(iv);
+if (type === "energy") {
+state.energy = Math.min(100, state.energy + 25);
+} else if (cellIdx !== null && state.board[cellIdx]) {
+state.board[cellIdx].locked = false;
+}
+saveState(); renderAll();
+document.getElementById("modalBody").textContent = "Reward unlocked!";
+document.getElementById("modalActions").innerHTML = <button class="primary-btn" onclick="closeModal()">Collect</button>;
+}
+}, 1000);
+}
+function resetGame() {
+if (confirm("Reset your Spin City board and progress?")) {
+localStorage.removeItem("spinCitySave_v1");
+location.reload();
+}
+}
+setInterval(() => {
+if (Date.now() - state.lastTick >= 120000) {
+state.lastTick = Date.now();
+if (state.energy < 100) { state.energy++; saveState(); }
+}
+let changed = false;
+state.orders.forEach((o, i) => {
+if (o.isRival && o.expiresAt && Date.now() > o.expiresAt) {
+state.orders[i] = generateOrder(true);
+changed = true;
+}
+});
+if (changed) saveState();
+renderOrders();
+}, 1000);
+initBoard();
+renderAll();
